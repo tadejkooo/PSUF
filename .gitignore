@@ -61,3 +61,14 @@ coverage.xml
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# LaTeX
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+*.out
+*.lof
+*.lot

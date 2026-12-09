@@ -27,3 +27,7 @@ pyjet==1.9.0
 
 # other
 requests>=2.28.1
+
+# meteorological data
+netCDF4>=1.7.2
+cartopy>=0.24.0
