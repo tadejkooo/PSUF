@@ -200,6 +200,100 @@ Na sliki \ref{fig:hist_perturbed} lahko vidimo histograme napovedi perturbiranih
 
 Atmosfersko dinamiko lahko opišemo s sistemom nelinearnih parcialnih diferencialnih enačb. Te opisujejo kinematiko zraka, prenos toplote, prenos vlage, agregatna stanja vode, aerosole in izmenjavo toplote, gibalne količine ter snovi med ozračjem, tlemi in oceanom.
 
+V nalogi bomo delali z geopotencialom, zato si poglejmo njegovo izpeljavo. Navpična komponenta vetra je običajno precej manjša kot vodoravni komponenti. Zato lahko enačbo Navier-Stokesove enačbe poenostavimo. Enačba za navpično komponento vetra dovolj stran od tal se glasi
+
+\begin{equation}
+    0 = -\frac{1}{\rho} \frac{\partial p}{\partial z} - g,
+\end{equation}
+kjer je $z$ višina, $\rho$ gostota zraka in $g$ težnostni pospešek. Iz zgornje enačbe sledi hidrostatični približek
+
+\begin{equation}
+    \frac{\partial p}{\partial z} = -\rho g.
+\end{equation}
+
+Iz enačbe stanja plina lahko izrazimo gostoto zraka $\rho$ in dobimo enačbo za višino tlačne ploskve
+
+\begin{equation}
+    z(p) = -\frac{R}{g} \int_{p_0}^{p} T(p') d\ln(p'),
+\end{equation}
+kjer je $R$ plinska konstanta, $T$ temperatura in $p_0$ tlak na površini morske gladine. Geopotencial $Z$ je definiran kot težnostna potencialna energija na enoto mase
+
+\begin{equation}
+    Z = gz(p) = -R \int_{p_0}^{p} T(p') d\ln(p') = R \bar{T} \ln(p_0/p).
+\end{equation}
+
+Višja povprečna temperatura pomeni višji geopotencial. Geopotencial je torej odvisen od temperature, ki pa je odvisna od različnih procesov v atmosferi. Zato lahko rečemo, da je geopotencial odvisen od atmosferske dinamike. Iz gradienta geopotenciala lahko dobimo tudi informacijo o smeri in hitrosti vetra.
+
+V nalogi bomo delali z geopotencialom na 500 hPa ploskvi. Ta ploskev se nahaja približno na višini 5.5 km. Tam so predpostavke o barotropnosti dobro izpolnjene. Na sliki \ref{fig:geopotencial} lahko vidimo geopotencial na 500 hPa ploskvi za 1. januar 2023. Na sliki lahko vidimo, da je geopotencial višji nad toplimi območji ter nižji nad hladnimi območji. To je smiselno, saj je geopotencial odvisen od temperature.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = \linewidth]{imgs/geopotencial.png}
+    \caption{Geopotencial na 500 hPa ploskvi za 1. januar 2023.}
+    \label{fig:geopotencial}
+\end{figure}
+
+\subsection{Napovedovanje geopotenciala s CNN mrežo}
+
+Geopotencial na 500 hPa ploskvi je 2D polje. Zato lahko uporabimo konvolucijsko nevronsko mrežo (CNN). Vhod v CNN bo 2D polje geopotenciala, izhod pa bo napoved 2D polja geopotenciala za naslednji časovni korak.
+
+Za učenje imamo na voljo podatke reanalize ERA5 Evropskega centra za srednje vremenske napovedi. Imamo dnevno povprečene podatke za geopotencial na 500 hPa ploskvi za obdobje od leta 1940 do 2023. Za učenje bomo uporabili podatke od 1979 do 2017, za validacijo pa podatke od 2018 do 2022. Testna množica bo leto 2023. Prostorska ločljivost podatkov je 4 stopinje.
+
+Kot osnovo bomo vzeli arhitekturo mreže iz navodil naloge. Napovedovali bomo 1 dan v prihodnost. Na sliki \ref{fig:CNN_loss} lahko vidimo učno (modra) ter validacijsko (oranžno) funkcijo izgube pri učenju osnovne CNN mreže. Obe funkciji izgube sta precej gladki ter padata. To pomeni, da se je osnovna mreža uspešno učila. Funkcija izgube je mean squared error (MSE).
+
+Na sliki \ref{fig:CNN_predict} lahko vidimo povprečno enotedensko napoved v testni množici. Prikazani sta RMSE ter ACC metriki. Z modro črto je prikazana napoved CNN mreže, z črno črto persistenčna napoved. Klimatologija je povprečje določenega dneva iz prejšnjih let in je na grafu prikazana s črtkano črto. Lahko vidimo, da napoved mreže ni boljša od persistence. Napoved je celo slabša od persistence. To je precej presenetljivo, saj smo pričakovali, da bo napoved boljša od ne spremenljivega stanja. Po ACC metriki lahko vidimo, da je po dnevu in pol napoved nauporabna.
+
+\newpage
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = 0.78\linewidth]{imgs/CNN_loss.png}
+    \caption{Učna (modra) funkcija izgube ter validacijska (oranžna) funkcija izgube pri učenju osnovne CNN mreže.}
+    \label{fig:CNN_loss}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = 0.78\linewidth]{imgs/CNN_predict.png}
+    \caption{Povprečna enotedenska napoved v testni množici. Napoved CNN mreže (modra črta) ter persistenčna napoved (črna črte). Klimatologija je prikazana s črtkano črto.}
+    \label{fig:CNN_predict}
+\end{figure}
+
+\newpage
+
+Napovedovanje z osnovno mrežo kot kaže ni najbolj uspešno. Zato bomo poskusili z izboljšano arhitekturo mreže. Spreminjali bomo hiperparametre mreže. Dodali bomo več filtrov, spreminjali dimenzije konvolucijskih jeder, aktivacijsko funkcijo, dodajali konvolucijske plasti ter uporabili različne paddinge. Še vedno smo ohranili enak batch size ter število epochov. Spreminjali smo le po en hiperparameter.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = 0.78\linewidth]{imgs/CNN_grid_search.png}
+    \caption{Vodoravni histogram iskanja najboljših hiperparametrov CNN mreže. Dolžina stolpcev prikazuje minimalno validacijsko izgubo med učenjem. Na $y$ osi so pa zapisana imena modelov, ki smo jim spreminjali hiperparametre.}
+    \label{fig:CNN_grid_search}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = 0.75\linewidth]{imgs/CNN_grid_search_2.png}
+    \caption{Povprečna enotedenska napoved v testni množici. Napoved CNN mreže (modra črta) ter persistenčna napoved (črna črte). Klimatologija je prikazana s črtkano črto.}
+    \label{fig:CNN_grid_search_2}
+\end{figure}
+
+Na sliki \ref{fig:CNN_grid_search} lahko vidimo vodoravni histogram iskanja najboljših hiperparametrov. Dolžina stolpcev prikazuje minimalno validacijsko izgubo med učenjem. Na $y$ osi so pa zapisana imena modelov, ki smo jim spreminjali hiperparametre. Vidimo, da je na validacijsko izgubo najbolj vplivalo število filtrov v konvolucijski plasti.
+
+Kot zanimivost sem prikazal še minimalno validacijsko izgubo v odvisnosti od števila učnih parametrov. Na sliki \ref{fig:CNN_grid_search_2} lahko vidimo, da se z večanjem števila učnih parametrov validacijsknea izguba izboljša. Večja kompleksnost mreže prinese izboljšave.
+
+Če sem s spremenjenim hiperparametrom izboljšal napoved sem se odločil, da ga bom v optimalnem modelu vzel. To kar sem storil seveda ni enako kot grid search, saj so hiperparametri lahko medsebojno odvisni. A sem se odločil, da bom to storil, saj je grid search precej časovno zahteven.
+
+Optimalen model ima 16 filtrov, velikost konvolucijskega jedra 7x7, aktivacijska funkcija je eLu ter periodični padding le v prvi plasti. Na sliki \ref{fig:CNN_optimal_predict} lahko vidimo povprečno enotedensko napoved v testni množici. Z modro črto je prikazana napoved osnovne mreže, z oranžno črto pa napoved optimizirane mreže. Z črno črto je prikazana persistenca in z črtkano črto klimatologija. Napoved optimizirane mreže je precej boljša kot pri osnovni mreži. Napoved je boljša od persistence in tudi ACC metriko je boljša. Po njej je napoved uporabna za približno 3 dni in pol.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = 0.8\linewidth]{imgs/CNN_optimal_predict.png}
+    \caption{Povprečna enotedenska napoved v testni množici. Napoved CNN mreže (modra črta) ter persistenčna napoved (črna črte). Klimatologija je prikazana s črtkano črto.}
+    \label{fig:CNN_optimal_predict}
+\end{figure}
+
+\subsection{Primerjava različnih paddingov}
+
 
 
 \end{document}
