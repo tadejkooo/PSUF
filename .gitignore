@@ -1,11 +1,10 @@
-PSUF-venv/
-PSUF1/data/
-PSUF2/data/
-PSUF3/data/
-PSUF4/data/
-PSUF5/data/
-PSUF6/data/
-PSUF7/data/
+# Datasets
+/PSUF*/data/
+
+# PyTorch model weights
+*.pth
+*.pt
+*.ckpt
 
 # Python build/cache
 __pycache__/
@@ -17,6 +16,10 @@ __pycache__/
 venv/
 env/
 PSUF-venv/
+
+# Environment variables
+.env
+.env.local
 
 # Distribution / packaging
 .Python
@@ -49,8 +52,12 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
+# Python tools
+.mypy_cache/
+.ruff_cache/
+
 # Jupyter Notebook
-.ipynb_checkpoints
+.ipynb_checkpoints/
 
 # IDEs and editors
 .vscode/
@@ -61,6 +68,13 @@ coverage.xml
 # OS generated files
 .DS_Store
 Thumbs.db
+__MACOSX/
+
+# Training logs
+**/runs/
+**/wandb/
+**/lightning_logs/
+**/tensorboard_logs/
 
 # LaTeX
 *.aux
@@ -72,3 +86,12 @@ Thumbs.db
 *.out
 *.lof
 *.lot
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.nav
+*.snm
+*.vrb
+*.dvi
+*.xdv

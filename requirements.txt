@@ -15,9 +15,17 @@ corner>=2.2.3
 # ML
 scikit-learn>=1.5.1
 tensorflow>=2.20.0
+torch
+torchvision
+captum
+
+# image processing and medical imaging
+opencv-python>=4.10,<4.12
+nibabel
+pynrrd
 
 # notebook
-jupyterlab>=4.2.5 
+jupyterlab>=4.2.5
 
 # progress bar
 tqdm>=4.66.5
