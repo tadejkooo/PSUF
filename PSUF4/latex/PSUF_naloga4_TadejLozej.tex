@@ -273,7 +273,7 @@ Napovedovanje z osnovno mrežo kot kaže ni najbolj uspešno. Zato bomo poskusil
 \begin{figure}[h!]
     \centering
     \includegraphics[width = 0.75\linewidth]{imgs/CNN_grid_search_2.png}
-    \caption{Povprečna enotedenska napoved v testni množici. Napoved CNN mreže (modra črta) ter persistenčna napoved (črna črte). Klimatologija je prikazana s črtkano črto.}
+    \caption{Minimalna validacijska izguba v odvisnosti od števila učnih parametrov.}
     \label{fig:CNN_grid_search_2}
 \end{figure}
 
@@ -288,12 +288,86 @@ Optimalen model ima 16 filtrov, velikost konvolucijskega jedra 7x7, aktivacijska
 \begin{figure}[h!]
     \centering
     \includegraphics[width = 0.8\linewidth]{imgs/CNN_optimal_predict.png}
-    \caption{Povprečna enotedenska napoved v testni množici. Napoved CNN mreže (modra črta) ter persistenčna napoved (črna črte). Klimatologija je prikazana s črtkano črto.}
+    \caption{Povprečna enotedenska napoved v testni množici. Napoved osnovne CNN mreže (modra črta), persistenčna napoved (črna črta) ter napoved optimiziranega modela (oranžna črta). Klimatologija je prikazana s črtkano črto.}
     \label{fig:CNN_optimal_predict}
 \end{figure}
 
 \subsection{Primerjava različnih paddingov}
 
+Testirajmo še različne paddinge pri optimalnem modelu. Ogledali si bomo zero-padding, periodični padding prve plasti ter periodični padding vseh plasti.
 
+Na sliki \ref{fig:CNN_padding} lahko vidimo kvalitativno primerjavo napovedi različnih paddingov po dveh dneh. Pozorni moramo biti še posebej pri robovih, kjer se lahko pojavijo artefakti. Vidimo lahko, da tudi čez robove ostaja geopotencial na videz zvezen.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = \linewidth]{imgs/CNN_padding.png}
+    \caption{Kvalitativna primerjava napovedi različnih paddingov po dveh dneh. Zgoraj levo je prikazano resnično polje geopotenciala. Kot beremo sledijo po vrsti različni paddingi, in sicer zero-padding, periodični padding prve plasti ter periodični padding vseh plasti.}
+    \label{fig:CNN_padding}
+\end{figure}
+
+Glede na rezultate iz optimizacije pričakujemo, da bomo najboljšo napoved dobili pri periodičnem paddingu prve plasti. Na sliki \ref{fig:CNN_padding_pred} lahko vidimo metrike uspešnosti povprečne enotedenske napovedi v testni množici. Z črno črto lahko vidimo persistenčno napoved, z modro zero-padding, z oranžno periodični padding prve plasti ter z zeleno periodični padding vseh plasti. Na prvem grafu se modra ter oranžna črta pokrivata. Na drugem grafu pa se pokrivata oranžna ter zelena črta.
+
+Vidimo, da je napoved mreže pri vseh paddingih boljša od persistenčne napovedi. Prav tako pa vidimo, da je iz nekega razloga najslabša napoved mreže, kjer imamo periodični padding v vseh plasteh. Zakaj je temu tako ne vem.
+
+\newpage
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = \linewidth]{imgs/CNN_padding_pred.png}
+    \caption{Povprečna enotedenska napoved optimalnega modela z različnimi paddingi v testni množici. Z črno črto je prikazana persistenčna napoved, z modro zero-padding, z oranžno periodični padding prve plasti ter z zeleno periodični padding vseh plasti. Na prvem grafu se modra ter oranžna črta pokrivata. Na drugem grafu pa se pokrivata oranžna ter zelena črta.}
+    \label{fig:CNN_padding_pred}
+\end{figure}
+
+\subsection{Dodatna naloga: Časovni korak}
+
+Pri napovedovanju z nevronskimi mrežami nismo omejeni na časovni korak napovedi. Lahko nevronsko mrežo naučimo napovedovati geopotencial več dni naprej. V tej dodatni nalogi bomo napovedovali direktno 2, 3, 5 ter 7 dni v prihodnost brez iteracij. Za to vrsto napovedi smo optimalni model naučili na ustreznih setih podatkov. Rezultate bomo primerjali z iterativno napovedjo, kjer bomo napovedovali 1 dan v prihodnost in nato napoved uporabili za naslednji časovni korak.
+
+Na sliki \ref{fig:CNN_time_step} lahko vidimo validacijsko izgubo v odvisnosti od števila epohov. Vsi modeli so se uspešno učili. Vidimo pa, da validacijska izguba z časovnim korakom napovedi narašča. To je smiselno, saj je napovedovanje več dni v prihodnost težje kot napovedovanje 1 dan v prihodnost.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = 0.8\linewidth]{imgs/CNN_time_step.png}
+    \caption{Validacijska izguba v odvisnosti od števila epohov za različne časovne korake napovedi. Vidimo, da validacijska izguba narašča z časovnim korakom.}
+    \label{fig:CNN_time_step}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = 0.8\linewidth]{imgs/CNN_time_step_pred.png}
+    \caption{Povprečna enotedenska napoved optimalnega modela z različnimi časovnimi koraki napovedi.}
+    \label{fig:CNN_time_step_pred}
+\end{figure}
+
+Na sliki \ref{fig:CNN_time_step_pred} si oglejmo še povprečno uspešnost enotedenske napovedi v testni množici. Z črno črto je prikazana persistenca, z modro črto iterativna napoved 1-dnevnega modela, z oranžno črto pa direktna napoved 2, 3, 5 ter 7 dnevnega modela. Vidimo, da je po RMSE metriki napoved neposrednih modelov boljša od iterativne napovedi. Po ACC metriki pa je iterativna napoved rahlo boljša od direktnih modelov.
+
+Prednost iterativnega modela je, da ga lahko uporabimo za napovedovanje poljubnega časovnega koraka. Direktni modeli pa so omejeni na časovni korak, za katerega smo jih naučili. Zato je iterativna napoved bolj praktična. Za enotedensko napoved z direktnimi modeli bi namreč potrebovali sedem različnih modelov.
+
+\subsection{Dodatna naloga: Porazdelitev napak}
+
+Na sliki \ref{fig:CNN_error_distribution} si oglejmo še porazdelitev napak po Zemlji za optimalni model pri 1., 3. ter 7. dnevni napovedi za leto 2023 ter 1975. Prikazana je RMSE metrika. Vidimo, da je napaka pri 1-dnevni napovedi precej majhna. Pri 3-dnevni napovedi pa se že pojavljajo večje napake. Pri 7-dnevni napovedi pa so napake precej velike. Napake so večje na severni ter južni polobli kot pri ekvatorju. To je smiselno, saj je dinamika na poloblah precej bolj kompleksna kot pri ekvatorju.
+
+Še bolj kvantitativno si pa lahko napake napovedi ogledamo na sliki \ref{fig:CNN_error_distribution_2}, kjer so prikazane povprečne napake v odvisnosti od geografske širine. Vidimo, da so napake pri 1-dnevni napovedi precej majhne. Pri 3-dnevni napovedi pa se že pojavljajo večje napake. Pri 7-dnevni napovedi pa so napake precej velike. Kot smo že ugotovili so napake so večje na severni ter južni polobli kot pri ekvatorju. Med letoma 2023 in 1975 ni bistvenih razlik v napakah.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = \linewidth]{imgs/CNN_error_distribution.png}
+    \caption{Porazdelitev napak po Zemlji za optimalni model pri 1., 3. ter 7. dnevni napovedi.}
+    \label{fig:CNN_error_distribution}
+\end{figure}
+
+\newpage
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width = \linewidth]{imgs/CNN_error_distribution_2.png}
+    \caption{Povprečne napake v odvisnosti od geografske širine za optimalni model pri 1., 3. ter 7. dnevni napovedi za leti 2023 in 1975.}
+    \label{fig:CNN_error_distribution_2}
+\end{figure}
+
+\section{Zaključek}
+
+V nalogi smo se ukvarjali z napovedovanjem kaotičnih sistemov z uporabo nevronskih mrež. Najprej smo se posvetili Lorentzovemu sistemu, ki je nelinearen in kaotičen. Uporabili smo rekurentne nevronske mreže (RNN) za napovedovanje prihodnosti časovnih vrst, vendar smo ugotovili, da imajo RNN kratkoročni spomin. Zato smo implementirali Luongov mehanizem pozornosti, ki je izboljšal napovedi.
+
+V drugem delu naloge smo se posvetili napovedovanju geopotenciala na 500 hPa ploskvi z uporabo konvolucijskih nevronskih mrež (CNN). Uporabili smo podatke reanalize ERA5 in optimizirali arhitekturo mreže ter hiperparametre. Kot dodatne naloge smo raziskali vpliv časovnega koraka napovedi in porazdelitev napak po Zemlji. Odkrili smo, da so napake večje na poloblah kot pri ekvatorju in da direktni modeli dajejo rahlo boljše rezultate po RMSE metriki, vendar niso praktični, saj jih potrebujemo več.
 
 \end{document}
