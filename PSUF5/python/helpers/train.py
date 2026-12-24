@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
-from PSUF5.python.helpers.datareader import DataReader
+from .datareader import DataReader
 from sklearn.metrics import roc_auc_score
 import time
 import os
@@ -41,10 +41,10 @@ class Training():
         
         # 4. Create train and validation generators, batch_size = 10 for validation generator (10 central slices)
         train_datareader = DataReader(self.main_path_to_data, train_info)
-        train_generator = DataLoader(train_datareader, batch_size=16, shuffle=True, pin_memory=True, num_workers=2)
+        train_generator = DataLoader(train_datareader, batch_size=16, shuffle=True, pin_memory=device.type == "cuda", num_workers=0)
         
         valid_datareader = DataReader(self.main_path_to_data, valid_info)
-        valid_generator = DataLoader(valid_datareader, batch_size=10, shuffle=False, pin_memory=True, num_workers=2)
+        valid_generator = DataLoader(valid_datareader, batch_size=10, shuffle=False, pin_memory=device.type == "cuda", num_workers=0)
         
         # 5. Move model to the available device
         model.to(device)
@@ -102,7 +102,7 @@ class Training():
                     y_hat = torch.sigmoid(y_hat) # In training we are using BCEWithLogitsLoss for improved performance (sigmoid is already embedded), here we have to add it
                 
                 predictions.append(np.mean(y_hat.cpu().numpy())) # Calculate mean of 10 predictions
-                trues.append(int(y.cpu().numpy()[0]))
+                trues.append(int(y[0].item()))
         
             auc = roc_auc_score(trues, predictions)
             

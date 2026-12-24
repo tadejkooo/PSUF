@@ -24,3 +24,26 @@ class ModelCT(nn.Module):
         x = torch.flatten(x, 1)
         
         return x
+
+class SimpleCNN(nn.Module):
+    """Binary classifier for single-channel CT slices."""
+
+    def __init__(self):
+        super().__init__()
+        layers = []
+        in_channels = 1
+        for channels in (16, 32, 64, 128):
+            layers.extend([
+                nn.Conv2d(in_channels, channels, 3, stride=2, padding=1, bias=False),
+                nn.BatchNorm2d(channels),
+                nn.ReLU(inplace=True),
+                nn.MaxPool2d(2),
+            ])
+            in_channels = channels
+        self.features = nn.Sequential(*layers)
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.classifier = nn.Linear(in_channels, 1)
+
+    def forward(self, x):
+        x = self.features(x)
+        return self.classifier(self.pool(x).flatten(1))
