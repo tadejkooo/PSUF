@@ -1,0 +1,13 @@
+{
+  "architecture": "ResNet18",
+  "initial_weights": "IMAGENET1K_V1",
+  "weights": "resnet18_imagenet_20/trained_model_weights.pth",
+  "epoch": 15,
+  "validation_auc": 0.9663532904502722,
+  "threshold": 0.21913719177246094,
+  "seed": 42,
+  "learning_rate": 0.0002,
+  "weight_decay": 0.0001,
+  "total_epoch": 20,
+  "multiplicator": 0.95
+}

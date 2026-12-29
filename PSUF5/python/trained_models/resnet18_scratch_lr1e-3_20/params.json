@@ -1,0 +1,9 @@
+{
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "total_epoch": 20,
+  "multiplicator": 0.95,
+  "seed": 42,
+  "weights": null,
+  "batch_size": 16
+}

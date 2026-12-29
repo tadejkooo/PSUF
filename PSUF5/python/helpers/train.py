@@ -118,7 +118,8 @@ class Training():
             losses.append(running_loss/len(train_generator))
             scheduler.step()
             
-        np.save(os.path.join(path_to_model, 'AUCS.npy'), np.array(aucs))
-        np.save(os.path.join(path_to_model, 'LOSSES.npy'), np.array(losses))
+            # Keep the learning curves available during long CPU runs.
+            np.save(os.path.join(path_to_model, 'AUCS.npy'), np.array(aucs))
+            np.save(os.path.join(path_to_model, 'LOSSES.npy'), np.array(losses))
         
         return aucs, losses

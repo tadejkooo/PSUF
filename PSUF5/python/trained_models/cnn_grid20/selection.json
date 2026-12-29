@@ -1,0 +1,12 @@
+{
+  "trial": "C",
+  "weights": "cnn_grid20/C/trained_model_weights.pth",
+  "epoch": 12,
+  "validation_auc": 0.8258287976249381,
+  "threshold": 0.4942232072353363,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "total_epoch": 20,
+  "multiplicator": 0.95,
+  "seed": 42
+}

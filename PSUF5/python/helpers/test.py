@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
-from PSUF5.python.helpers.datareader import DataReader
+from .datareader import DataReader
 from sklearn.metrics import roc_auc_score, roc_curve
 
 class Testing():
@@ -27,12 +27,12 @@ class Testing():
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         # 1. Load trained model and set it to eval mode
         model.to(device)
-        model.load_state_dict(torch.load(path_to_model_weights))
+        model.load_state_dict(torch.load(path_to_model_weights, map_location=device, weights_only=True))
         model.eval()
         
         # 2. Create datalodaer
         test_datareader = DataReader(self.main_path_to_data, test_info)
-        test_generator = DataLoader(test_datareader, batch_size=10, shuffle=False, pin_memory = True, num_workers=2)
+        test_generator = DataLoader(test_datareader, batch_size=10, shuffle=False, pin_memory=device.type == "cuda", num_workers=0)
 
         # 3. Calculate metrics
         predictions = []
@@ -49,7 +49,7 @@ class Testing():
                 y_hat = model.forward(x)
                 y_hat = torch.sigmoid(y_hat) # In training we are using BCEWithLogitsLoss for improved performance (sigmoid is already embedded), here we have to add it
             predictions.append(np.mean(y_hat.cpu().numpy()))
-            trues.append(y.cpu().numpy()[0])
+            trues.append(int(y[0].item()))
             
         auc = roc_auc_score(trues, predictions)
         fpr, tpr, thresholds = roc_curve(trues, predictions, pos_label=1)

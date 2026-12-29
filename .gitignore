@@ -6,6 +6,14 @@
 *.pt
 *.ckpt
 
+# PSUF5: local training, exported models and patient-level predictions
+/PSUF5/python/local_runs/
+/PSUF5/python/test_results/*.npz
+/PSUF5/python/trained_models/**/*.pth.*
+/PSUF5/python/trained_models/**/*.safetensors
+/PSUF5/python/trained_models/**/*.onnx
+/PSUF5/python/trained_models/**/*.zip
+
 # Python build/cache
 __pycache__/
 *.py[cod]
