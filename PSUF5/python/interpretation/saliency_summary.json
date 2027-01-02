@@ -1,0 +1,14 @@
+{
+  "FP": {
+    "count": 4,
+    "mean_zero_area": 0.4039006233215332,
+    "mean_zero_share": 0.16785877821610107,
+    "median_peak_share": 0.25685139813208613
+  },
+  "FN": {
+    "count": 9,
+    "mean_zero_area": 0.3734407636854383,
+    "mean_zero_share": 0.07376564603368932,
+    "median_peak_share": 0.42946696495053366
+  }
+}

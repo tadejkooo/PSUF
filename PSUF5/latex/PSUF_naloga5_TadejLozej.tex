@@ -1,0 +1,336 @@
+% Prevajanje s pdfLaTeX-om (dvakrat zaradi kazala in sklicev).
+% Mapa imgs/local vsebuje lokalne slike iz obeh zvezkov in ni vključena v Git.
+% V repozitoriju jih po zagonu analiz iz main2.ipynb pripravimo s figures.py.
+\documentclass[slovene,11pt,a4paper]{article}
+
+\usepackage[margin=1.5cm,bottom=3cm,foot=1.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage[slovene]{babel}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+\hypersetup{pdftitle={5. naloga - Klasifikacija resnosti okužbe s COVID-19},pdfauthor={Tadej Lozej}}
+
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{6pt}
+\pagenumbering{gobble}
+
+\begin{document}
+
+\title{5. naloga \\ Klasifikacija resnosti okužbe s COVID-19 na podlagi CT slik pljuč}
+\author{Tadej Lozej 28242023}
+\date{2. januar 2027}
+\maketitle
+
+\begin{center}
+Praktikum strojnega učenja v fiziki \\
+\bigskip
+Predavatelj: red. prof. dr. Borut Paul Kerševan \\
+Asistent: Žan Klaneček
+\end{center}
+
+\newpage
+
+\tableofcontents
+
+\newpage
+
+\pagenumbering{arabic}
+
+\section{Uvod}
+
+Pri peti nalogi se bomo ukvarjali s klasifikacijo CT slik pljuč s pomočjo konvolucijskih nevronskih mrež. Za vsakega izmed pacientov že vemo, da je bil okužen s COVID-19. Zanima nas, ali lahko na podlagi nekaj prečnih prerezov prsnega koša določimo, kako huda je bila okužba.
+
+Spomnimo se najprej, kako sploh dobimo CT sliko. Če na neko snov posvetimo z monokromatskim snopom rentgenskih žarkov z intenziteto $I_0$, bomo na drugi strani snovi izmerili intenziteto
+\begin{equation}
+    I = I_0 \exp\left(-\int_l \mu(\vec r)\,dl\right),
+\end{equation}
+kjer je $\mu$ linearni atenuacijski koeficient snovi. Z meritvijo intenzitete tako dobimo integral atenuacijskega koeficienta vzdolž poti žarka. Če meritev ponovimo pri različnih legah in kotih vpadnega žarka, lahko iz dobljenih integralov rekonstruiramo krajevno odvisnost atenuacijskega koeficienta v posameznem prerezu. Tega običajno podajamo v Hounsfieldovih enotah
+\begin{equation}
+    HU = 1000\,\frac{\mu-\mu_{\text{voda}}}{\mu_{\text{voda}}-\mu_{\text{zrak}}}.
+\end{equation}
+Vodi tako pripišemo vrednost $0$, zraku pa $-1000$. Ker je v pljučih veliko zraka, so ta na CT slikah precej temna. Ena izmed sprememb, ki jih lahko opazimo pri okužbi s COVID-19, so svetlejša, motna območja, skozi katera še vedno vidimo žile. Tem pravimo območja mlečnega stekla.
+
+\section{Podatki}
+
+Po podatkih iz navodil za prvi del naloge so CT slike 452 pacientov iz zbirke MosMedData posneli marca in aprila leta 2020. Resnost okužbe so ocenili na podlagi CT slik in kliničnih podatkov. 226 pacientov je imelo blago (razred 0), preostalih 226 pa hudo okužbo (razred 1). Slike so bile že obdelane. Za segmentacijo pljuč je bil uporabljen algoritem Watershed. Za prikaz pljuč je bilo izbrano okno širine $W=1500$ s središčem pri $L=-600$. Vrednosti med $-1350$ in $150$ HU tako linearno preslikamo na interval $[0,1]$, vsem manjšim vrednostim pripišemo vrednost 0, večjim pa 1.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.68\linewidth]{imgs/local/primeri.png}
+    \caption{Primeri CT slik pacientov z blago (zgoraj) in hudo (spodaj) okužbo iz učne množice.}
+    \label{fig:primeri}
+\end{figure}
+
+Na sliki \ref{fig:primeri} lahko vidimo, da že znotraj istega razreda dobimo precej različne slike. Pri tem se mi zdi pomembno poudariti, da smo oznako za resnost okužbe pripisali pacientu. Prav lahko se zgodi, da smo pri pacientu s hudo okužbo izbrali ravno tisto rezino, na kateri so spremembe v pljučih slabo vidne.
+
+\newpage
+\section{Klasifikacija s konvolucijskimi nevronskimi mrežami}
+
+Za učenje mreže sem imel na voljo po eno centralno rezino velikosti $512\times512$ pikslov za vsakega izmed 272 pacientov (140 z blago in 132 s hudo okužbo). Učna množica predstavlja 60\% vseh podatkov. Tako v validacijski kot v testni množici je bilo po 20\% podatkov. To je 43 pacientov z blago in 47 s hudo okužbo. Za vsakega izmed teh imamo na voljo 10 rezin iz osrednjega dela pljuč. Za testiranje imamo torej na voljo več slik kot za učenje.
+
+Izhod mreže za $i$-to rezino je neko realno število $z_i$, ki ga s sigmoidno funkcijo preslikamo na interval $[0,1]$. Za napoved resnosti okužbe posameznega pacienta sem vzel kar povprečje napovedi vseh desetih rezin
+\begin{equation}
+    p_i=\frac{1}{1+e^{-z_i}}, \qquad \bar p=\frac{1}{10}\sum_{i=1}^{10}p_i.
+    \label{eq:povprecje}
+\end{equation}
+Večja kot je vrednost $\bar p$, večjo verjetnost za hudo okužbo mreža pripiše pacientu. Pri učenju sem za funkcijo izgube uporabil binarno križno entropijo
+\begin{equation}
+    \mathcal L=-\frac{1}{N}\sum_{i=1}^N \left[y_i\ln p_i+(1-y_i)\ln(1-p_i)\right],
+\end{equation}
+kjer je $y_i$ dejanski razred $i$-tega pacienta v paketu velikosti $N$. Za optimizacijo sem uporabil algoritem Adam ter izbral $\texttt{batch\_size}=16$. V eni epohi torej uteži mreže popravimo le 17-krat. Odločil sem se, da bom vse mreže učil 20 epoh ter po vsaki epohi hitrost učenja pomnožil s faktorjem 0.95. Po vsaki epohi sem na validacijski množici izračunal ploščino pod krivuljo ROC (AUC) ter si shranil uteži mreže, če se je ta povečala glede na dotlej največjo vrednost.
+
+\subsection{Lastna konvolucijska nevronska mreža}
+
+Glede na majhno število slik v učni množici sem se odločil, da bom za začetek skonstruiral precej enostavno mrežo. Štirikrat sem zaporedoma uporabil konvolucijsko plast s filtri velikosti $3\times3$ in korakom 2, normalizacijo po paketu, aktivacijsko funkcijo ReLU ter \texttt{MaxPool2d} velikosti $2\times2$. Z vsakim takim korakom se nam obe dimenziji slike zmanjšata za faktor 4, število filtrov pa sem iz začetnih 16 vsakič podvojil. Na koncu tako dobimo 128 slik velikosti $2\times2$. Vsako izmed njih povprečimo ter dobljenih 128 števil povežemo z enim izhodnim nevronom. Celotna mreža ima 97521 prostih parametrov.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{imgs/CNN.pdf}
+    \caption{Potek funkcije izgube na učni množici ter AUC na validacijski množici za različne začetne hitrosti učenja $\eta_0$ in vrednosti parametra \texttt{weight\_decay} $\lambda$. S pikami so označene največje vrednosti AUC.}
+    \label{fig:cnn}
+\end{figure}
+
+Na sliki \ref{fig:cnn} lahko vidimo, da bi samo na podlagi poteka funkcije izgube sklepali, da je mrežo smiselno učiti čim dlje. Če si ogledamo še desni graf, vidimo, da pri večji hitrosti učenja dosežemo največji AUC že po 12 epohah. Zanimivo se mi zdi, da se krivulji za desetkrat različni vrednosti $\lambda$ skoraj popolnoma prekrivata.
+
+\newpage
+\begin{table}[H]
+    \centering
+    \begin{tabular}{ccccc}
+        \toprule
+        Mreža & $\eta_0$ & $\lambda$ & Število epoh & AUC na validacijski množici \\
+        \midrule
+        A & 0.0002 & 0.0001 & 19 & 0.7937 \\
+        B & 0.0002 & 0.001  & 19 & 0.7947 \\
+        C & 0.001  & 0.0001 & 12 & 0.8258 \\
+        D & 0.001  & 0.001  & 12 & 0.8238 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Največje dosežene vrednosti AUC za lastno konvolucijsko mrežo.}
+    \label{tab:cnn}
+\end{table}
+
+Za testiranje sem tako izbral uteži mreže C po 12 epohah (tabela \ref{tab:cnn}). Do 20. epohe se vrednost funkcije izgube zmanjša iz 0.0150 na 0.0056, AUC pa v tem času celo nekoliko pade, in sicer na 0.8189. Razlika med mrežama C in D je sicer tako majhna, da bi težko trdil, da je ena izbira $\lambda$ boljša od druge.
+
+\subsection{ResNet18}
+
+Oglejmo si še, kako se bo pri klasifikaciji istih slik obnesla že pripravljena mreža ResNet18. Posebnost te mreže je, da vhod v posamezen blok prištejemo izhodu nekaj zaporednih plasti. Če se dimenzije znotraj bloka ne spremenijo, lahko izhod bloka zapišemo kot
+\begin{equation}
+    \vec y=\mathrm{ReLU}\left(\vec x+\vec F(\vec x)\right).
+\end{equation}
+Če bi želeli pozitiven vhod nespremenjen prenesti na izhod, bi se morala mreža v tem primeru naučiti le še $\vec F(\vec x)=0$. V primeru, ko se dimenzije spremenijo, moramo pred seštevanjem ustrezno preslikati še $\vec x$.
+
+Na izhodu zadnjega izmed štirih sklopov takih blokov dobimo 512 slik velikosti $16\times16$. S konvolucijo s filtrom velikosti $1\times1$ iz njih dobimo eno samo sliko, iz katere vzamemo največjo vrednost. Zanimiva je torej že sama izbira zadnje plasti. Da bomo posamezno rezino klasificirali kot rezino pacienta s hudo okužbo, je dovolj, da dobimo velik odziv na enem samem mestu.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{imgs/ResNet.pdf}
+    \caption{Potek učenja mreže ResNet18 z naključno izbranimi začetnimi utežmi (modra in oranžna) ter z utežmi, dobljenimi z učenjem na zbirki ImageNet (zelena). Za vse tri primere sem izbral $\lambda=0.0001$.}
+    \label{fig:resnet}
+\end{figure}
+
+Ker imamo opravka s sivinskimi slikami, je bilo treba vhodno konvolucijsko plast, ki sprejme tri barvne kanale, zamenjati s tako, ki sprejme enega. Uteži te plasti so torej v obeh primerih izbrane naključno. Pri učenju sem dovolil spreminjanje uteži vseh plasti mreže.
+
+Pri naključni izbiri uteži sem podobno kot pri lastni mreži dobil boljši rezultat za $\eta_0=0.001$, in sicer AUC $0.8605$ po 16 epohah. Še bolj zanimiva se mi zdi primerjava modre in zelene krivulje na sliki \ref{fig:resnet}. Pri enaki hitrosti učenja $\eta_0=0.0002$ se je največji AUC iz $0.7996$ povečal na kar $0.9664$, čeprav smo mrežo predhodno učili na slikah, ki imajo precej malo skupnega s CT slikami pljuč. Za predhodno naučeno mrežo sem preizkusil le to hitrost učenja in izbral uteži po 15 epohah.
+
+\newpage
+\subsection{Izbira praga in rezultati na testni množici}
+
+Pri kateri vrednosti $\bar p$ pa bomo rekli, da ima pacient hudo okužbo? Če bi vzeli za prag kar 0, bi sicer pravilno klasificirali vse paciente s hudo okužbo, hkrati pa bi v ta razred uvrstili tudi vse paciente z blago okužbo. Z večanjem praga se nam oba deleža manjšata. Če narišemo prvega v odvisnosti od drugega za vse možne izbire praga, dobimo krivuljo ROC.
+
+Za prag $t$ sem izbral vrednost, pri kateri je navpična razdalja od diagonale do krivulje ROC na \textit{validacijski} množici največja. Maksimiziral sem torej Youdenov indeks
+\begin{equation}
+    J(t)=\frac{TP}{TP+FN}-\frac{FP}{FP+TN}=\text{občutljivost}+\text{specifičnost}-1,
+\end{equation}
+kjer sta $TP$ in $TN$ števili pravilno klasificiranih pacientov s hudo in blago okužbo, $FP$ in $FN$ pa števili lažno pozitivnih ter lažno negativnih napovedi. S tem sem dal enako težo deležema pravilno klasificiranih pacientov znotraj vsakega izmed razredov. Paciente, za katere velja $\bar p\geq t$, sem uvrstil v razred 1.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\linewidth]{imgs/ROC.pdf}
+    \caption{Krivulje ROC na testni množici. Pike ustrezajo izbranim pragovom.}
+    \label{fig:roc}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccccc}
+        \toprule
+        Mreža & $t$ & AUC & Točnost & Občutljivost & Specifičnost \\
+        \midrule
+        Lastna CNN & 0.49422 & 0.7051 & 62.2\,\% & 51.1\,\% & 74.4\,\% \\
+        ResNet18 & 0.30087 & 0.8407 & 75.6\,\% & 68.1\,\% & 83.7\,\% \\
+        ResNet18 (ImageNet) & 0.21914 & 0.9189 & 85.6\,\% & 80.9\,\% & 90.7\,\% \\
+        \bottomrule
+    \end{tabular}
+    \caption{Rezultati klasifikacije na testni množici za vse tri mreže.}
+    \label{tab:test}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\linewidth]{imgs/matrike.png}
+    \caption{Matrike zmede za posamezne mreže na testni množici.}
+    \label{fig:matrike}
+\end{figure}
+
+Tudi na testni množici se je najbolje obnesla mreža s predhodno naučenimi utežmi (slika \ref{fig:roc} in tabela \ref{tab:test}). Pravilno je klasificirala 77 izmed 90 pacientov, torej 6 pacientov s hudo ter 3 z blago okužbo več kot ResNet18 brez predhodnega učenja (slika \ref{fig:matrike}). Lastna mreža je spregledala kar 23 izmed 47 hudih okužb.
+
+\newpage
+\section{Interpretacija rezultatov}
+
+V drugem delu naloge nas zanima, kaj se je mreža pravzaprav naučila prepoznati na slikah pljuč. Izbral sem si mrežo ResNet18 s predhodno naučenimi utežmi na zbirki ImageNet.
+
+\subsection{Filtri vhodne konvolucijske plasti}
+
+Vhodna konvolucijska plast naše mreže vsebuje 64 filtrov velikosti $7\times7$. Ker imamo na vhodu zgolj en kanal, lahko uteži posameznega filtra kar narišemo kot sliko.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\linewidth]{imgs/filters.png}
+    \caption{Filtri vhodne plasti po 15 epohah učenja. Rdeče so pozitivne, modre pa negativne uteži.}
+    \label{fig:filtri}
+\end{figure}
+
+Sam sem pričakoval, da bom na sliki \ref{fig:filtri} lahko že na oko razločil nekaj filtrov, s katerimi npr. zaznamo robove v različnih smereh. Pri večini filtrov kaj takega precej težko opazimo. Spomnimo se, da smo ravno prvo plast mreže zamenjali. Z enakim semenom generatorja naključnih števil sem zato ponovil inicializacijo mreže in tako dobljene uteži $W_0$ primerjal z naučenimi utežmi $W$. Dobil sem
+\begin{equation}
+    \frac{\Vert W-W_0\Vert_F}{\Vert W_0\Vert_F}=0.064, \qquad r(W,W_0)=0.998,
+\end{equation}
+kjer sem pri izračunu korelacijskega koeficienta $r$ vseh $64\cdot7\cdot7=3136$ uteži zložil v en sam vektor. Uteži vhodne plasti so se torej med učenjem razmeroma malo spremenile.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\linewidth]{imgs/responses.png}
+    \caption{Testne slike (zgoraj) in filtri, ki so se najbolj odzvali na posamezen vzorec (spodaj).}
+    \label{fig:odzivi}
+\end{figure}
+
+Da bi si nekoliko lažje predstavljal, kaj počnejo posamezni filtri, sem si izmislil tri preproste slike velikosti $7\times7$, prikazane na sliki \ref{fig:odzivi}. Če označimo vrednosti pikslov slike z $X_{ij}$, je odziv $k$-tega filtra pred normalizacijo enak
+\begin{equation}
+    R_k=\sum_{i,j=1}^7 W_{kij}X_{ij}.
+\end{equation}
+Za prvo sliko sem vzel $X_{ij}=0.5$. Pri drugih dveh sem po tri stolpce oz. vrstice na eni strani obarval črno, na drugi pa belo, tako da ostane povprečna svetlost vseh treh slik enaka. Na sivo sliko se je najmočneje odzval filter 52 ($R_{52}=0.725$). Od odziva na sliko z robom sem odštel še odziv na sivo sliko. Največjo spremembo v absolutni vrednosti sem pri navpičnem robu dobil za filter 23 ($-0.887$), pri vodoravnem pa za filter 63 ($-0.656$). Pri filtru 23 na sliki \ref{fig:odzivi} res opazimo na levi več rdečih, na desni pa več modrih pikslov. Pri filtru 63 imamo več modrih pikslov v spodnjem delu filtra.
+
+\subsection{Potek slike skozi mrežo}
+
+Oglejmo si sedaj, kaj se dogaja z eno izmed naših slik, ko jo pošljemo skozi mrežo. Izbral sem peto rezino prvega pacienta iz testne množice ter si shranil izhod vhodne konvolucijske plasti ter vsakega izmed štirih sklopov preostalih plasti. Že po prvi konvoluciji dobimo 64 slik, po zadnjem sklopu pa kar 512. Da bi lahko vse skupaj prikazal na eni sliki, sem za vsak piksel izračunal povprečje absolutnih vrednosti odzivov po vseh kanalih
+\begin{equation}
+    A_{ij}=\frac{1}{N}\sum_{k=1}^N |a_{kij}|,
+\end{equation}
+kjer je $N$ število kanalov na izhodu posameznega sklopa. Absolutno vrednost potrebujemo pri prvi konvoluciji, saj smo si tam shranili odziv še pred uporabo aktivacijske funkcije ReLU.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.718\linewidth]{imgs/local/stages.png}
+    \caption{Vhodna slika in povprečne absolutne vrednosti odzivov na različnih globinah mreže. Barvna skala je za vsako sliko določena posebej. Nad slikami so zapisane dimenzije izhoda posamezne plasti.}
+    \label{fig:globine}
+\end{figure}
+
+Na sliki \ref{fig:globine} vidimo, da je po prvi konvoluciji slika še precej podobna vhodni. Po prvem sklopu pridejo lepo do izraza robovi pljuč ter strukture v njihovi notranjosti. Na zadnji sliki pljuča že precej težko razločimo. To je do neke mere pričakovano, saj se je število pikslov v vsaki smeri zmanjšalo s 512 na vsega 16.
+
+S povprečenjem po kanalih smo seveda izgubili precej informacij. Na sliki \ref{fig:kanali} sem zato za vsako globino prikazal še tri posamezne kanale z največjim standardnim odklonom vrednosti pikslov. Zanimivo se mi zdi, da smo pri prvi konvoluciji po tem kriteriju dobili ravno filter 52, za katerega smo prej ugotovili, da se najbolj odziva na enakomerno osvetljeno polje. Pri kanalih 4 in 24 drugega sklopa vidimo posamezne svetle pike, medtem ko imamo pri kanalu 230 tretjega sklopa največji odziv kar ob zgornjem robu slike. Na zadnjih treh slikah lepo vidimo, da se različni kanali odzivajo na različnih delih slike. Iz tega pa še težko sklepamo, kateri del slike je bil za končno napoved mreže najpomembnejši.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{imgs/local/channels.png}
+    \caption{Odzivi treh izbranih kanalov na vsaki izmed globin s slike \ref{fig:globine}. V posameznem stolpcu so prikazani kanali z največjim standardnim odklonom vrednosti pikslov.}
+    \label{fig:kanali}
+\end{figure}
+
+\subsection{Mape izpostavljenosti}
+
+Zanima nas, za koliko bi se spremenila napoved mreže, če bi nekoliko spremenili vrednost enega samega piksla. S pomočjo knjižnice \texttt{Captum} sem za vsako izmed desetih rezin izračunal absolutne vrednosti odvodov napovedi za posameznega pacienta po vrednostih vhodnih pikslov (ang. \textit{saliency map}). Iz enačbe \ref{eq:povprecje} dobimo
+\begin{equation}
+    M_{ijk}=\left|\frac{\partial\bar p}{\partial X_{ijk}}\right|
+    =\frac{1}{10}\,p_i(1-p_i)\left|\frac{\partial z_i}{\partial X_{ijk}}\right|,
+    \label{eq:odvod}
+\end{equation}
+kjer $i$ označuje zaporedno številko rezine, $j$ in $k$ pa položaj piksla na tej rezini. Ker smo vzeli absolutno vrednost, iz dobljenih slik ne bomo mogli razbrati, ali bi se ob povečanju svetlosti piksla verjetnost za hudo okužbo povečala ali zmanjšala.
+
+Kako pa izmed desetih rezin izbrati tisto, ki jo bomo prikazali? Za vsako rezino sem seštel vrednosti vseh pikslov na pripadajoči mapi izpostavljenosti
+\begin{equation}
+    G_i=\sum_{j,k}M_{ijk}
+\end{equation}
+ter izbral tisto z največjim $G_i$. Za primerjavo med rezinami istega pacienta sem vsako izmed vrednosti $G_i$ delil še z vsoto vseh desetih vrednosti. Poglejmo si, kaj dobimo za pacienta, katerega rezino smo opazovali na slikah \ref{fig:globine} in \ref{fig:kanali}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\linewidth]{imgs/local/rezine.pdf}
+    \caption{Napovedi mreže za posamezne rezine (modra) ter delež vsote absolutnih vrednosti gradienta, ki pripada posamezni rezini (oranžna). S črtkano črto je označeno povprečje napovedi vseh desetih rezin.}
+    \label{fig:rezine}
+\end{figure}
+
+Izkaže se, da smo si že na začetku izbrali pacienta, ki ga je mreža napačno klasificirala. Gre namreč za pacienta z blago okužbo, za katerega smo dobili $\bar p=0.7774$. Na sliki \ref{fig:rezine} vidimo, da bi ga na podlagi prvih dveh rezin pravilno uvrstili v razred 0. Od četrte rezine naprej pa mreža za vsako rezino napove hudo okužbo z verjetnostjo večjo od 0.97.
+
+Zanimivo se mi zdi, da dobimo za zadnjih pet rezin, ki precej pripomorejo k tako veliki vrednosti $\bar p$, praktično ničeln odvod. Če si še enkrat ogledamo enačbo \ref{eq:odvod}, je to precej smiselno, saj gre pri $p_i$ blizu 1 faktor $p_i(1-p_i)$ proti 0. Pri tretji rezini, za katero je $p_3=0.679$, pa dobimo kar 62.9\,\% celotne vsote absolutnih vrednosti gradienta. Pri izračunu $\bar p$ smo vsem rezinam pripisali enako utež 0.1. Delež 62.9\,\% nam pove, kako občutljiva je napoved na majhne spremembe tretje rezine v primerjavi z ostalimi.
+
+\subsection{Primeri napačnih klasifikacij}
+
+Za vseh 13 napačno klasificiranih pacientov sem izračunal mape izpostavljenosti. Posebej za lažno pozitivne in lažno negativne napovedi sem izbral pacienta, za katerega je bila vrednost $\bar p$ najbližje izbranemu pragu, ter pacienta, za katerega je bila od njega najbolj oddaljena. Za lažji prikaz sem mape zgladil z Gaussovim filtrom s standardnim odklonom 2 pikslov. Vrednosti $G_i$ sem izračunal še pred glajenjem.
+
+V prvem stolpcu slik \ref{fig:fp} in \ref{fig:fn} je prikazana izbrana CT rezina, v drugem njena mapa izpostavljenosti, v tretjem pa sem ju narisal eno čez drugo. V zadnjem stolpcu sem za primerjavo prikazal še deleže vsote absolutnih vrednosti gradienta za vseh deset rezin, podobno kot na sliki \ref{fig:rezine}.
+
+Pri primerjanju slik \ref{fig:fp} in \ref{fig:fn} moramo biti nekoliko pazljivi, saj sem za vsako rezino posebej zgornjo mejo barvne skale postavil pri 99.5. percentilu vrednosti zglajene mape. Enako svetli območji na dveh slikah torej še ne pomenita enako velikega odvoda.
+
+\newpage
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.81\linewidth]{imgs/local/FP.png}
+    \caption{Primera pacientov z blago okužbo, ki ju je mreža uvrstila v razred hude okužbe. V zadnjem stolpcu je z oranžno barvo označena rezina, prikazana v prvih treh stolpcih.}
+    \label{fig:fp}
+\end{figure}
+
+Za prvega pacienta na sliki \ref{fig:fp} smo dobili $\bar p=0.2333$. Pri pragu 0.5 bi ga pravilno klasificirali, naš prag pa presežemo za vsega 0.014. Pri drugem pacientu dobimo kar $\bar p=0.8107$. Kljub tako različnima napovedima je na obeh slikah odziv največji v spodnjem delu slike ob notranjih robovih pljuč.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.81\linewidth]{imgs/local/FN.png}
+    \caption{Primera pacientov s hudo okužbo, ki ju je mreža uvrstila v razred blage okužbe.}
+    \label{fig:fn}
+\end{figure}
+
+\newpage
+Pri prvem pacientu na sliki \ref{fig:fn} dobimo največji odziv ob zunanjem robu pljuč na desni strani slike. Pri drugem pacientu, za katerega je mreža napovedala hudo okužbo z verjetnostjo le 0.0373, pa dobimo dve precej dobro ločeni območji v bližini sredine slike. Največji odziv dobimo v prvem primeru na prvi, v drugem pa na sedmi rezini
+
+\section{Vpliv šuma na uspešnost klasifikacije}
+
+Za konec me je zanimalo še, koliko lahko napovedim naše mreže zaupamo. Če sliki dodamo toliko šuma, da s prostim očesom komaj opazimo razliko med originalno in zašumljeno sliko, bi pričakovali, da bo mreža v obeh primerih pacienta uvrstila v isti razred.
+
+Vsakemu pikslu z vrednostjo, različno od 0, sem prištel naključno število, porazdeljeno po Gaussovi porazdelitvi s povprečjem 0 in standardnim odklonom $\sigma$. Vrednosti sem nato omejil na interval $[0,1]$. Za piksel z vrednostjo $X\ne0$ lahko to zapišemo kot
+\begin{equation}
+    X'=\min\left(1,\max\left(0,X+\sigma\xi\right)\right), \qquad \xi\sim\mathcal N(0,1).
+\end{equation}
+Na ta način ostane črno ozadje slike nespremenjeno. Šum sem dodajal že obdelanim slikam, tako da tukaj preizkušamo občutljivost mreže na spremembo vhodnih podatkov. Za simulacijo šuma, ki nastane pri samem slikanju, bi morali upoštevati tudi postopek rekonstrukcije slike.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{imgs/local/sum_primer.png}
+    \caption{Peta rezina prvega pacienta iz testne množice pri različnih vrednostih standardnega odklona dodanega šuma.}
+    \label{fig:sumprimer}
+\end{figure}
+
+Na sliki \ref{fig:sumprimer} lahko vidimo, da prvi dve sliki med seboj res precej težko ločimo. Za preizkus sem vzel $\sigma=0.005$, $0.01$, $0.02$, $0.05$ in $0.1$ ter za vsako vrednost trikrat zašumil vseh 900 slik iz testne množice. Pri vsaki ponovitvi sem za vse jakosti šuma uporabil ista naključna števila $\xi$. Tako sem pri povečevanju $\sigma$ zgolj večal amplitudo istega šuma. Uteži mreže in prag sem pustil nespremenjene.
+
+\newpage
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{imgs/sum.pdf}
+    \caption{Odvisnost AUC, točnosti, občutljivosti in specifičnosti ter števila pacientov, ki jim mreža spremeni napovedani razred, od jakosti šuma. S pikami so označena povprečja, osenčeno pa je območje med najmanjšo in največjo vrednostjo treh ponovitev.}
+    \label{fig:sum}
+\end{figure}
+
+Če si ogledamo zgornja grafa na sliki \ref{fig:sum}, dobimo na prvi pogled precej presenetljiv rezultat. Z dodajanjem majhne količine šuma smo AUC celo nekoliko povečali. Pri $\sigma=0.01$ smo v povprečju dobili AUC 0.9233, točnost pa 85.9\,\%. Glede na rezultat na nezašumljenih slikah bi tako lahko sklepali, da se pri tej količini šuma ne zgodi praktično nič.
+
+Poglejmo si npr. prvo izmed treh ponovitev pri $\sigma=0.01$. Pravilno smo klasificirali 77 pacientov, torej natanko toliko kot pred dodajanjem šuma. Ko sem primerjal, \textit{katere} paciente smo pravilno klasificirali, pa sem ugotovil, da je mreža kar desetim spremenila napoved. Pet prej napačno klasificiranih pacientov smo sedaj klasificirali pravilno, pri petih pa se je zgodilo ravno obratno.
+
+Na spodnjem levem grafu vidimo, da mreža ob dodajanju šuma več pacientov uvrsti v razred hude okužbe. Pri $\sigma=0.01$ se tako občutljivost v povprečju poveča iz 80.9\,\% na 92.9\,\%, specifičnost pa se zmanjša iz 90.7\,\% na 78.3\,\%. Ker imamo v testni množici približno enako število pacientov iz obeh razredov, se pri izračunu točnosti ti spremembi skoraj izničita. Pri največji jakosti šuma pa se poslabšanje pozna tudi na zgornjih dveh grafih. AUC pade na 0.8248, točnost pa na 76.7\,\%.
+
+\section{Zaključek}
+
+Izmed treh mrež, ki sem jih preizkusil, se je najbolje obnesla mreža ResNet18 s predhodno naučenimi utežmi na zbirki ImageNet. Zanimivo se mi zdi, da nam je predhodno učenje toliko pomagalo kljub temu, da smo morali zaradi drugačnega števila vhodnih kanalov prvo konvolucijsko plast zamenjati ter se njenih filtrov naučiti povsem na novo.
+
+Najbolj zanimiv se mi zdi rezultat zadnjega dela naloge. Že pri tako majhni količini šuma, da sem na sliki razliko komaj opazil, je mreža v povprečju spremenila klasifikacijo 11 izmed 90 pacientov. Če bi primerjal le točnost klasifikacije pred dodajanjem šuma in po njem, tega sploh ne bi opazil.
+
+\end{document}
+

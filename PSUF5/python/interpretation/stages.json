@@ -1,0 +1,72 @@
+[
+  {
+    "stage": "conv1",
+    "shape": [
+      64,
+      256,
+      256
+    ],
+    "top_channels": [
+      52,
+      38,
+      55
+    ],
+    "zero_fraction": 0.366058349609375
+  },
+  {
+    "stage": "layer1",
+    "shape": [
+      64,
+      128,
+      128
+    ],
+    "top_channels": [
+      47,
+      9,
+      50
+    ],
+    "zero_fraction": 0.2794170379638672
+  },
+  {
+    "stage": "layer2",
+    "shape": [
+      128,
+      64,
+      64
+    ],
+    "top_channels": [
+      4,
+      24,
+      86
+    ],
+    "zero_fraction": 0.5025138854980469
+  },
+  {
+    "stage": "layer3",
+    "shape": [
+      256,
+      32,
+      32
+    ],
+    "top_channels": [
+      118,
+      230,
+      178
+    ],
+    "zero_fraction": 0.5372962951660156
+  },
+  {
+    "stage": "layer4",
+    "shape": [
+      512,
+      16,
+      16
+    ],
+    "top_channels": [
+      221,
+      18,
+      284
+    ],
+    "zero_fraction": 0.4473419189453125
+  }
+]

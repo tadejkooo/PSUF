@@ -1,0 +1,25 @@
+{
+  "epoch": 15,
+  "relative_change": 0.06398441642522812,
+  "correlation": 0.9980465017230746,
+  "examples": [
+    {
+      "filter": 52,
+      "flat": 0.7254214882850647,
+      "vertical_delta": -0.15535563230514526,
+      "horizontal_delta": -0.06761527061462402
+    },
+    {
+      "filter": 23,
+      "flat": -0.45368561148643494,
+      "vertical_delta": -0.8870757818222046,
+      "horizontal_delta": 0.2982887029647827
+    },
+    {
+      "filter": 63,
+      "flat": -0.15509982407093048,
+      "vertical_delta": 0.26872438192367554,
+      "horizontal_delta": -0.6559256911277771
+    }
+  ]
+}
